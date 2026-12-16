@@ -1,0 +1,437 @@
+[
+  {
+    "group": "Двигатель и доступ",
+    "key": "engine_start",
+    "label": "Запустить двигатель",
+    "cap": "1-1-1-1",
+    "type": "0x03",
+    "instructions": {
+      "0x03": {
+        "operationTime": "15",
+        "switchOrder": "1"
+      }
+    }
+  },
+  {
+    "group": "Двигатель и доступ",
+    "key": "engine_stop",
+    "label": "Остановить двигатель",
+    "cap": "1-1-1-2",
+    "type": "0x03",
+    "instructions": {
+      "0x03": {
+        "operationTime": "0",
+        "switchOrder": "2"
+      }
+    }
+  },
+  {
+    "group": "Двигатель и доступ",
+    "key": "lock_vehicle",
+    "label": "Закрыть двери",
+    "cap": "1-1-2-2",
+    "type": "0x05",
+    "instructions": {
+      "0x05": {
+        "switchOrder": "2",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Двигатель и доступ",
+    "key": "unlock_vehicle",
+    "label": "Открыть двери",
+    "cap": "1-1-2-1",
+    "type": "0x05",
+    "instructions": {
+      "0x05": {
+        "switchOrder": "1",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Двигатель и доступ",
+    "key": "open_trunk",
+    "label": "Открыть багажник",
+    "cap": "1-1-4-1",
+    "type": "0x09",
+    "instructions": {
+      "0x09": {
+        "switchOrder": "1",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Двигатель и доступ",
+    "key": "close_trunk",
+    "label": "Закрыть багажник",
+    "cap": "1-1-4-2",
+    "type": "0x09",
+    "instructions": {
+      "0x09": {
+        "switchOrder": "2",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Поиск автомобиля",
+    "key": "flash_lights",
+    "label": "Моргнуть фарами",
+    "cap": "1-1-3-1",
+    "type": "0x06",
+    "instructions": {
+      "0x06": {
+        "search": {
+          "whistle": "0",
+          "flashing": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Поиск автомобиля",
+    "key": "horn",
+    "label": "Подать звуковой сигнал",
+    "cap": "1-1-3-2",
+    "type": "0x06",
+    "instructions": {
+      "0x06": {
+        "search": {
+          "whistle": "1",
+          "flashing": "0"
+        }
+      }
+    }
+  },
+  {
+    "group": "Поиск автомобиля",
+    "key": "flash_and_horn",
+    "label": "Моргнуть фарами и подать сигнал",
+    "cap": "1-1-3-3",
+    "type": "0x06",
+    "instructions": {
+      "0x06": {
+        "search": {
+          "whistle": "1",
+          "flashing": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "close_windows",
+    "label": "Закрыть окна",
+    "cap": "1-1-6-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "switchOrder": "2",
+        "window": {
+          "leftFront": 0,
+          "leftBack": 0,
+          "rightFront": 0,
+          "rightBack": 0
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "open_windows",
+    "label": "Проветрить окна (эксперимент)",
+    "cap": "1-1-6-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "window": {
+          "leftFront": 3,
+          "leftBack": 3,
+          "rightFront": 3,
+          "rightBack": 3
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "close_sunroof",
+    "label": "Закрыть люк",
+    "cap": "1-1-7-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "switchOrder": "2",
+        "window": {
+          "skyLight": 0
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "open_sunroof",
+    "label": "Открыть люк (эксперимент)",
+    "cap": "1-1-7-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "switchOrder": "1",
+        "window": {
+          "skyLight": 10
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "open_sunshade",
+    "label": "Открыть шторку люка (эксперимент)",
+    "cap": "1-1-7-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "switchOrder": "1",
+        "window": {
+          "shadeScreen": 10
+        }
+      }
+    }
+  },
+  {
+    "group": "Окна и люк",
+    "key": "close_sunshade",
+    "label": "Закрыть шторку люка (эксперимент)",
+    "cap": "1-1-7-2",
+    "type": "0x08",
+    "instructions": {
+      "0x08": {
+        "switchOrder": "2",
+        "window": {}
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "steering_wheel_heat_on",
+    "label": "Включить обогрев руля",
+    "cap": "1-1-21-1",
+    "type": "0x19",
+    "instructions": {
+      "0x19": {
+        "switchOrder": "1",
+        "operationTime": "10"
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "steering_wheel_heat_off",
+    "label": "Выключить обогрев руля",
+    "cap": "1-1-21-2",
+    "type": "0x19",
+    "instructions": {
+      "0x19": {
+        "switchOrder": "2",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "windshield_heat_on",
+    "label": "Включить обогрев лобового стекла",
+    "cap": "1-1-22-1",
+    "type": "0x2A",
+    "instructions": {
+      "0x2A": {
+        "switchOrder": "1",
+        "operationTime": "15"
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "windshield_heat_off",
+    "label": "Выключить обогрев лобового стекла",
+    "cap": "1-1-22-2",
+    "type": "0x2A",
+    "instructions": {
+      "0x2A": {
+        "switchOrder": "2",
+        "operationTime": "0"
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "rear_defrost_on",
+    "label": "Включить обогрев заднего стекла",
+    "cap": "1-1-5-1",
+    "type": "0x0B",
+    "instructions": {
+      "0x0B": {
+        "defrost": {
+          "switchOrder": "1",
+          "operationTime": "10",
+          "defrostBack": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Обогревы",
+    "key": "rear_defrost_off",
+    "label": "Выключить обогрев заднего стекла",
+    "cap": "1-1-5-2",
+    "type": "0x0B",
+    "instructions": {
+      "0x0B": {
+        "defrost": {
+          "switchOrder": "2",
+          "defrostBack": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "leftFront_0",
+    "label": "Левое · выкл.",
+    "cap": "1-1-10-1-29",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "0",
+          "leftFront": "0"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "leftFront_1",
+    "label": "Левое · уровень 1",
+    "cap": "1-1-10-1-29",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "leftFront": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "leftFront_2",
+    "label": "Левое · уровень 2",
+    "cap": "1-1-10-1-29",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "leftFront": "2"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "leftFront_3",
+    "label": "Левое · уровень 3",
+    "cap": "1-1-10-1-29",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "leftFront": "3"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "rightFront_0",
+    "label": "Правое · выкл.",
+    "cap": "1-1-10-1-17",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "0",
+          "rightFront": "0"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "rightFront_1",
+    "label": "Правое · уровень 1",
+    "cap": "1-1-10-1-17",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "rightFront": "1"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "rightFront_2",
+    "label": "Правое · уровень 2",
+    "cap": "1-1-10-1-17",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "rightFront": "2"
+        }
+      }
+    }
+  },
+  {
+    "group": "Передние сиденья",
+    "key": "rightFront_3",
+    "label": "Правое · уровень 3",
+    "cap": "1-1-10-1-17",
+    "type": "0x0A",
+    "instructions": {
+      "0x0A": {
+        "seat": {
+          "operationMode": "1",
+          "switchOrder": "1",
+          "operationTime": "5",
+          "rightFront": "3"
+        }
+      }
+    }
+  }
+]

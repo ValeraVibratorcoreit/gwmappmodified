@@ -1,0 +1,29 @@
+# Android и Gradle
+.gradle/
+build/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+*.apk
+*.aab
+*.apks
+*.dex
+*.hprof
+*-source.zip
+/*-preview.jpg
+
+# Ключи и локальные настройки
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+.env
+.env.*
+
+# IDE и система
+.idea/
+*.iml
+.DS_Store
+*.log

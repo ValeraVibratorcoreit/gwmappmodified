@@ -80,8 +80,4 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Источники
 
-Логика работы с облаком адаптирована из интеграции [GWM RU для Home Assistant](https://github.com/roblencheg/HAVAL_H3). Условия лицензии MIT этой интеграции приведены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Иллюстрация автомобиля
-
-Встроенный ImageGen создал иллюстрацию для `app/src/main/res/drawable-nodpi/haval_f7_profile.png`. Запрос: HAVAL F7 второго поколения 2024–2026 в переднем ракурсе три четверти, близком к виду сбоку. Серый металлик, двухуровневая оптика, непрерывная светодиодная линия спереди, мягкий студийный свет и прозрачный фон. Пропорции сверены с каталогом HAVAL F7.
+Логика работы с облаком адаптирована из интеграции [GWM RU для Home Assistant](https://github.com/roblencheg/HAVAL_H3).

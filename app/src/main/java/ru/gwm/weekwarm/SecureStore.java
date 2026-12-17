@@ -22,6 +22,8 @@ final class SecureStore {
         this.prefs = this.context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
     }
 
+    boolean contains(String key) { return prefs.contains(key); }
+
     String get(String key) {
         String encoded = prefs.getString(key, null);
         if (encoded == null) return "";

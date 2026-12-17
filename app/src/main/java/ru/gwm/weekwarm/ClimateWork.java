@@ -12,11 +12,10 @@ public final class ClimateWork extends Worker {
     @NonNull @Override public Result doWork() {
         try {
             ClimateCommandRunner.Result result = ClimateCommandRunner.run(getApplicationContext(), getInputData().getString("fingerprint"), getInputData().getLong("scheduledAt", 0L));
-            ClimateCommandService.notifyResult(getApplicationContext(), result.success, result.message);
             return result.success ? Result.success() : Result.failure();
         } catch (Exception e) {
             String message = e.getMessage() == null ? "Не удалось выполнить запуск" : e.getMessage();
-            ClimateCommandService.notifyResult(getApplicationContext(), false, message);
+            ClimateCommandRunner.finish(getApplicationContext(), false, message);
             return Result.failure();
         }
     }

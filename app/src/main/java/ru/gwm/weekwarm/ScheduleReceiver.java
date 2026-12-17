@@ -23,16 +23,26 @@ public final class ScheduleReceiver extends BroadcastReceiver {
         String fingerprint = intent == null ? "" : intent.getStringExtra("fingerprint");
         long scheduledAt = intent == null ? 0L : intent.getLongExtra("scheduledAt", 0L);
         Calendar due = Calendar.getInstance(); due.setTimeInMillis(scheduledAt);
-        if (!schedule.enabled || schedule.vin.isEmpty() || !schedule.runsOn(now)
+        if (!schedule.enabled || schedule.vin.isEmpty() || !schedule.runsOn(due)
                 || fingerprint == null || !fingerprint.equals(schedule.fingerprint())
-                || scheduledAt == 0L || due.get(Calendar.YEAR) != now.get(Calendar.YEAR)
-                || due.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR)) return;
+                || scheduledAt <= 0L) return;
+        if (now.getTimeInMillis() - scheduledAt > 300_000L
+                || due.get(Calendar.YEAR) != now.get(Calendar.YEAR)
+                || due.get(Calendar.DAY_OF_YEAR) != now.get(Calendar.DAY_OF_YEAR)) {
+            ClimateCommandRunner.finish(context, false, "Запуск пропущен: время расписания прошло");
+            return;
+        }
         if (!ScheduleManager.hasExactAlarmAccess(context)) {
             Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
             Data input = new Data.Builder().putString("fingerprint", fingerprint).putLong("scheduledAt", scheduledAt).build();
             OneTimeWorkRequest work = new OneTimeWorkRequest.Builder(ClimateWork.class)
                     .setConstraints(constraints).setInputData(input).build();
-            WorkManager.getInstance(context).enqueueUniqueWork("weekly-climate-fire", ExistingWorkPolicy.KEEP, work);
+            try {
+                WorkManager.getInstance(context).enqueueUniqueWork("weekly-climate-fire-" + scheduledAt,
+                        ExistingWorkPolicy.KEEP, work);
+            } catch (IllegalStateException e) {
+                ClimateCommandRunner.finish(context, false, "Не удалось поставить запуск в очередь");
+            }
             return;
         }
         Intent service = new Intent(context, ClimateCommandService.class).putExtra("fingerprint", fingerprint).putExtra("scheduledAt", scheduledAt);
@@ -40,7 +50,7 @@ public final class ScheduleReceiver extends BroadcastReceiver {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service);
             else context.startService(service);
         } catch (Exception e) {
-            ClimateCommandService.notifyResult(context, false, "Не удалось запустить фоновую отправку команды");
+            ClimateCommandRunner.finish(context, false, "Не удалось запустить фоновую отправку команды");
         }
     }
 }

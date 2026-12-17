@@ -5,7 +5,10 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.widget.AdapterView;
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import android.app.AlertDialog;
 import android.view.WindowInsets;
 import android.widget.ImageView;
@@ -43,7 +46,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends FragmentActivity {
     private static final String[] DAY_LABELS = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"};
     private static final String[] DAY_NAMES = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"};
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -51,7 +54,7 @@ public final class MainActivity extends Activity {
     private Spinner vehicleSpinner;
     private CheckBox[] dayChecks;
     private Switch scheduleEnabled;
-    private Button timeButton, exactButton, connectButton;
+    private Button notificationButton, timeButton, exactButton, connectButton;
     private int selectedHour, selectedMinute;
     private TextView connectionState, scheduleTarget, lastRun, remoteSchedule;
     private String connectionError;
@@ -89,9 +92,128 @@ public final class MainActivity extends Activity {
     private GwmApiClient connectedClient;
     private String connectedPin;
 
+    private AppLock lock;
+    private boolean unlocked, biometricPending, openSchedule;
+    private Bundle restored;
+    private AlertDialog activeDialog;
+    private BiometricPrompt prompt;
+    private Button biometricSetting;
+    private TextView lockMessage;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         secureStore = new SecureStore(this);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        lock = new AppLock(this, secureStore);
+        restored = state;
+        openSchedule = state == null ? isSchedule(getIntent()) : state.getBoolean("openSchedule");
+        prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                if (!biometricPending) return;
+                biometricPending = false;
+                if (unlocked) {
+                    lock.setBiometrics(true);
+                    updateBiometricSetting();
+                } else if (lock.biometrics()) unlock();
+            }
+
+            @Override public void onAuthenticationError(int code, CharSequence error) {
+                if (!biometricPending) return;
+                biometricPending = false;
+                if (unlocked) showStatus(error.toString());
+                else lockMessage.setText("Введи код или повтори вход по биометрии");
+            }
+        });
+        showLock();
+    }
+
+    private void showLock() {
+        unlocked = false;
+        boolean setup = !lock.configured();
+        ScrollView viewport = new ScrollView(this);
+        viewport.setFillViewport(true);
+        viewport.setBackgroundColor(INK);
+        LinearLayout form = column();
+        form.setGravity(Gravity.CENTER_VERTICAL);
+        form.setPadding(dp(28), dp(64), dp(28), dp(48));
+        viewport.addView(form);
+        form.addView(eyebrow("HAVAL"));
+        form.addView(text(setup ? "Создай код входа" : "Вход в приложение", 26, true), margin(0, 8, 0, 8));
+        lockMessage = muted(setup ? "Придумай 4 цифры. Используй другой код, чем PIN управления GWM."
+                : "Введи 4 цифры кода входа", 16);
+        form.addView(lockMessage, margin(0, 0, 0, 16));
+        EditText code = codeField("Код входа");
+        EditText repeat = codeField("Повтори код");
+        form.addView(code);
+        if (setup) form.addView(repeat, margin(0, 10, 0, 0));
+        Button enter = primary(setup ? "Сохранить код" : "Войти");
+        form.addView(enter, margin(0, 16, 0, 0));
+        enter.setOnClickListener(v -> {
+            String error = lock.submit(code.getText().toString(), repeat.getText().toString());
+            code.setText("");
+            repeat.setText("");
+            if (error == null) unlock();
+            else {
+                lockMessage.setText(error);
+                code.requestFocus();
+            }
+        });
+        if (!setup && lock.biometrics()) {
+            Button biometric = button("Войти по биометрии");
+            biometric.setOnClickListener(v -> authenticate());
+            form.addView(biometric, margin(0, 10, 0, 0));
+        }
+        setContentView(viewport);
+    }
+
+    private EditText codeField(String hint) {
+        EditText field = edit(hint, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        field.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(4) });
+        return field;
+    }
+
+    private void authenticate() {
+        if (biometricPending) return;
+        int strong = BiometricManager.Authenticators.BIOMETRIC_STRONG;
+        if (BiometricManager.from(this).canAuthenticate(strong) != BiometricManager.BIOMETRIC_SUCCESS) {
+            String message = "Биометрия недоступна. Проверь отпечатки пальцев в настройках телефона";
+            if (unlocked) showStatus(message);
+            else lockMessage.setText(message);
+            return;
+        }
+        biometricPending = true;
+        prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(unlocked ? "Подключить биометрию" : "Вход в haval")
+                .setAllowedAuthenticators(strong)
+                .setNegativeButtonText(unlocked ? "Отмена" : "Ввести код").build());
+    }
+
+    private void updateBiometricSetting() {
+        biometricSetting.setText(lock.biometrics() ? "Отключить биометрию" : "Подключить биометрию");
+    }
+
+    @Override protected void onStop() {
+        biometricPending = false;
+        prompt.cancelAuthentication();
+        if (activeDialog != null) activeDialog.dismiss();
+        if (commandDialog != null) commandDialog.dismiss();
+        showLock();
+        super.onStop();
+    }
+
+    private void unlock() {
+        lock.resetFailures();
+        unlocked = true;
+        if (shell == null) initializeGarage(restored);
+        else setContentView(shell);
+        restored = null;
+        if (openSchedule) showPage(1);
+        openSchedule = false;
+        refreshGarage();
+    }
+
+    private void initializeGarage(Bundle state) {
         schedule = WeeklySchedule.load(this);
         buildUi();
         phone.setText(secureStore.get("phone"));
@@ -103,11 +225,18 @@ public final class MainActivity extends Activity {
             if (state.getBoolean("editing")) restoreEditor(state);
             showPage(state.getInt("currentPage", 0));
         }
-        else openIntentPage(getIntent());
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (restored != null) {
+            for (String key : new String[]{"currentPage", "profileOrigin", "mask", "hour", "minute", "temperature", "duration"})
+                state.putInt(key, restored.getInt(key));
+            state.putBoolean("editing", restored.getBoolean("editing"));
+            state.putBoolean("enabled", restored.getBoolean("enabled"));
+        }
+        state.putBoolean("openSchedule", openSchedule);
+        if (shell == null) return;
         state.putInt("currentPage", currentPage);
         state.putInt("profileOrigin", profileOrigin);
         state.putBoolean("editing", editing);
@@ -124,11 +253,14 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        openIntentPage(intent);
+        if (isSchedule(intent)) {
+            if (unlocked) showPage(1);
+            else openSchedule = true;
+        }
     }
 
-    private void openIntentPage(Intent intent) {
-        if (intent != null && "ru.gwm.weekwarm.OPEN_SCHEDULE".equals(intent.getAction())) showPage(1);
+    private boolean isSchedule(Intent intent) {
+        return intent != null && "ru.gwm.weekwarm.OPEN_SCHEDULE".equals(intent.getAction());
     }
 
     private boolean hasCredentials() {
@@ -215,7 +347,7 @@ public final class MainActivity extends Activity {
             tabLabels[index] = label;
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             label.setGravity(Gravity.CENTER);
-            label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            if (Build.VERSION.SDK_INT >= 29) label.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
             tab.addView(label, margin(0, 2, 0, 0));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
             navigation.addView(tab, params);
@@ -241,6 +373,20 @@ public final class MainActivity extends Activity {
         connectButton = primary("Подключиться");
         form.addView(connectButton, margin(0, 12, 0, 0));
         connectButton.setOnClickListener(v -> connectToGwm());
+
+        LinearLayout security = card();
+        account.addView(security, margin(0, 12, 0, 0));
+        security.addView(section("Вход в приложение"));
+        security.addView(muted("Используй отпечаток пальца или другую надёжную биометрию телефона. Код входа останется доступен.", 14), margin(0, 6, 0, 12));
+        biometricSetting = button("");
+        updateBiometricSetting();
+        biometricSetting.setOnClickListener(v -> {
+            if (lock.biometrics()) {
+                lock.setBiometrics(false);
+                updateBiometricSetting();
+            } else authenticate();
+        });
+        security.addView(biometricSetting);
     }
 
     private void field(LinearLayout form, String name, EditText input) {
@@ -278,6 +424,15 @@ public final class MainActivity extends Activity {
         state.addView(scheduleTarget, margin(0, 4, 0, 0));
         lastRun = muted("", 14);
         state.addView(lastRun, margin(0, 10, 0, 0));
+        notificationButton = button("Включить уведомления об автозапуске");
+        ruleOverview.addView(notificationButton, margin(0, 10, 0, 0));
+        notificationButton.setOnClickListener(v -> {
+            boolean appEnabled = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
+            Intent settings = new Intent(appEnabled ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                    : Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            if (appEnabled) settings.putExtra(Settings.EXTRA_CHANNEL_ID, ClimateCommandService.RESULTS);
+            startActivity(settings);
+        });
         exactButton = button("Разрешить точное время запуска");
         ruleOverview.addView(exactButton, margin(0, 10, 0, 0));
         exactButton.setOnClickListener(v -> requestExactAlarmAccess());
@@ -296,11 +451,14 @@ public final class MainActivity extends Activity {
         timeButton.setTextSize(36);
         timeButton.setTextColor(ACCENT);
         timeButton.setContentDescription("Изменить время запуска");
-        timeButton.setOnClickListener(v -> new TimePickerDialog(this, (picker, h, m) -> {
-            selectedHour = h;
-            selectedMinute = m;
-            updateTimeLabel();
-        }, selectedHour, selectedMinute, true).show());
+        timeButton.setOnClickListener(v -> {
+            activeDialog = new TimePickerDialog(this, (picker, h, m) -> {
+                selectedHour = h;
+                selectedMinute = m;
+                updateTimeLabel();
+            }, selectedHour, selectedMinute, true);
+            activeDialog.show();
+        });
         timing.addView(timeButton);
 
         LinearLayout week = card();
@@ -427,7 +585,7 @@ public final class MainActivity extends Activity {
         label.setText(title + " · " + selected + unit);
         SeekBar scale = new SeekBar(this);
         scale.setContentDescription(title);
-        scale.setMinHeight(dp(48));
+        scale.setMinimumHeight(dp(48));
         scale.setMin(min);
         scale.setMax(max);
         scale.setProgress(selected);
@@ -766,7 +924,7 @@ public final class MainActivity extends Activity {
                 options[i] = level.endsWith("_0") ? "Выключить подогрев" : "Подогрев · уровень " + level.substring(level.lastIndexOf('_') + 1);
             }
         }
-        new AlertDialog.Builder(this).setTitle(title).setItems(options, (dialog, index) -> {
+        activeDialog = new AlertDialog.Builder(this).setTitle(title).setItems(options, (dialog, index) -> {
             JSONObject item = commands.get(index);
             confirmCommand(vehicle, title.startsWith("Сиденье ") ? title + " · " + options[index] : names[index], () -> connectedClient.sendCommand(vehicle.vin, connectedPin,
                     item.getString("type"), item.getJSONObject("instructions")));
@@ -788,7 +946,7 @@ public final class MainActivity extends Activity {
         controls.addView(muted(vehicle.name + " · разовый запуск", 14));
         SeekBar temperature = slider(controls, text("", 16, true), "Температура", " °C", 16, 32, schedule.temperature);
         SeekBar duration = slider(controls, text("", 16, true), "Длительность", " мин", 5, 30, schedule.duration);
-        new AlertDialog.Builder(this).setTitle("Запуск климата").setView(controls)
+        activeDialog = new AlertDialog.Builder(this).setTitle("Запуск климата").setView(controls)
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Запустить", (dialog, which) -> runCommand("Запуск климата · " + vehicle.name,
                         () -> connectedClient.sendClimate(vehicle.vin, connectedPin,
@@ -801,7 +959,7 @@ public final class MainActivity extends Activity {
             showStatus("Дождись завершения текущего запроса GWM.");
             return;
         }
-        new AlertDialog.Builder(this).setTitle(label)
+        activeDialog = new AlertDialog.Builder(this).setTitle(label)
                 .setMessage(vehicle.name + " · отправить команду автомобилю?")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Отправить", (dialog, which) -> runCommand(label, command))
@@ -831,7 +989,7 @@ public final class MainActivity extends Activity {
                 if (commandDialog != null) commandDialog.dismiss();
                 commandDialog = null;
                 boolean rejected = error != null && error.startsWith("Команда отклонена GWM");
-                showCommandResult(label, error, rejected);
+                if (unlocked) showCommandResult(label, error, rejected);
                 fetchGarageStatus();
             });
         });
@@ -918,6 +1076,7 @@ public final class MainActivity extends Activity {
         homeAgenda.setText(schedule.enabled ? schedule.vehicleName + " · " + schedule.temperature + " °C · " + schedule.duration + " мин"
                 : saved ? days : "Выбери дни недели и время запуска");
         exactButton.setVisibility(schedule.enabled && !exact ? View.VISIBLE : View.GONE);
+        notificationButton.setVisibility(ClimateCommandService.resultsEnabled(this) ? View.GONE : View.VISIBLE);
         renderLastRun();
     }
 
@@ -1018,7 +1177,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (vehicles.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Подключи автомобиль")
+            activeDialog = new AlertDialog.Builder(this).setTitle("Подключи автомобиль")
                     .setMessage("Для включения расписания нужен аккаунт GWM. Выбранные параметры останутся в редакторе.")
                     .setNegativeButton("Назад", null)
                     .setPositiveButton("В профиль", (d, w) -> { profileOrigin = 1; showPage(2); }).show();
@@ -1050,6 +1209,11 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == 32 && unlocked) updateScheduleSummary();
+    }
+
     private boolean hasSavedRule() {
         return getSharedPreferences("schedule", MODE_PRIVATE).contains(WeeklySchedule.KEY);
     }
@@ -1072,6 +1236,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (!unlocked) { finish(); return; }
         if (currentPage == 2) showPage(profileOrigin);
         else if (currentPage == 1 && editing) setEditing(false);
         else if (currentPage != 0) showPage(0);
@@ -1086,7 +1251,7 @@ public final class MainActivity extends Activity {
 
     private TextView clockFace() {
         TextView label = text("", 62, false);
-        label.setTypeface(android.graphics.Typeface.create("sans-serif-light", 0));
+        label.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
         label.setTextColor(ACCENT);
         label.setFontFeatureSettings("tnum");
         label.setLetterSpacing(-0.045f);
@@ -1098,7 +1263,7 @@ public final class MainActivity extends Activity {
         if (selected < 0 || selected >= vehicles.size()) { showStatus("Сначала подключись и выбери автомобиль."); return; }
         Vehicle vehicle = vehicles.get(selected);
         int temp = temperatureBar.getProgress();
-        new AlertDialog.Builder(this)
+        activeDialog = new AlertDialog.Builder(this)
                 .setTitle("Запустить климат сейчас?")
                 .setMessage("Отправить GWM команду запуска на " + vehicle.name + " при " + temp + " °C на 5 минут?")
                 .setNegativeButton("Отмена", null)
@@ -1129,6 +1294,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (unlocked) refreshGarage();
+    }
+
+    private void refreshGarage() {
         if (selectedVehicle() != null && !readingStatus && !sending) fetchGarageStatus();
         updateScheduleSummary();
         if (schedule != null && schedule.enabled && ScheduleManager.hasExactAlarmAccess(this)) {
@@ -1222,7 +1391,7 @@ public final class MainActivity extends Activity {
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void showStatus(String value) {
-        if (!isFinishing() && !isDestroyed() && !refreshing) {
+        if (unlocked && !isFinishing() && !isDestroyed() && !refreshing) {
             android.widget.Toast.makeText(this, value, android.widget.Toast.LENGTH_LONG).show();
         }
     }

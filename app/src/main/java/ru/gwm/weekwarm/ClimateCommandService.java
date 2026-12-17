@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.os.IBinder;
 
 import java.util.concurrent.ExecutorService;
@@ -15,6 +17,7 @@ import java.util.concurrent.Executors;
 
 public final class ClimateCommandService extends Service {
     private static final String CHANNEL = "climate_schedule";
+    static final String RESULTS = "climate_schedule_results";
     private static final int NOTIFICATION_ID = 7301;
     private ExecutorService executor;
 
@@ -29,8 +32,7 @@ public final class ClimateCommandService extends Service {
         executor.execute(() -> {
             String fingerprint = intent == null ? "" : intent.getStringExtra("fingerprint");
             long scheduledAt = intent == null ? 0L : intent.getLongExtra("scheduledAt", 0L);
-            ClimateCommandRunner.Result result = ClimateCommandRunner.run(this, fingerprint, scheduledAt);
-            notifyResult(this, result.success, result.message);
+            ClimateCommandRunner.run(this, fingerprint, scheduledAt);
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf(startId);
         });
@@ -44,13 +46,28 @@ public final class ClimateCommandService extends Service {
         super.onDestroy();
     }
 
+    static boolean resultsEnabled(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null || !manager.areNotificationsEnabled()) return false;
+        NotificationChannel channel = manager.getNotificationChannel(RESULTS);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
     static void notifyResult(Context context, boolean success, String message) {
-        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Расписание климата", NotificationManager.IMPORTANCE_DEFAULT));
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            if (!resultsEnabled(context)) return;
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(new NotificationChannel(RESULTS,
+                    "Результаты автозапуска", NotificationManager.IMPORTANCE_DEFAULT));
+            String title = success ? "Автозапуск по расписанию выполнен"
+                    : "Автозапуск по расписанию не подтверждён";
+            manager.notify(Long.toString(System.currentTimeMillis()), NOTIFICATION_ID + 1,
+                    buildNotification(context, title, message, false));
+        } catch (SecurityException ignored) {
+            // Revoking notifications must not change the recorded GWM result.
         }
-        manager.notify(NOTIFICATION_ID + 1, buildNotification(context, success ? "Климат запущен" : "Климат: запуск не подтверждён", message, false));
     }
 
     private static Notification buildNotification(Context context, String title, String text, boolean ongoing) {
@@ -59,7 +76,7 @@ public final class ClimateCommandService extends Service {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open = PendingIntent.getActivity(context, NOTIFICATION_ID, openSchedule,
                 PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(context, CHANNEL)
+        return new Notification.Builder(context, ongoing ? CHANNEL : RESULTS)
                 .setSmallIcon(R.drawable.ic_schedule_status)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -67,16 +84,15 @@ public final class ClimateCommandService extends Service {
                 .setContentIntent(open)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setOngoing(ongoing)
-                .setOnlyAlertOnce(true)
+                .setOnlyAlertOnce(ongoing)
                 .setAutoCancel(!ongoing)
                 .build();
     }
 
     private void createChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null) manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Расписание климата", NotificationManager.IMPORTANCE_DEFAULT));
-        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,
+                "Отправка команды климату", NotificationManager.IMPORTANCE_LOW));
     }
 
 }

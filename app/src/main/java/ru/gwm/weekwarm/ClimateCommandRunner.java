@@ -48,9 +48,10 @@ final class ClimateCommandRunner {
         }
     }
 
-    private static Result finish(Context context, boolean success, String message) {
+    static Result finish(Context context, boolean success, String message) {
         context.getSharedPreferences("schedule", Context.MODE_PRIVATE).edit()
                 .putString("last_run", System.currentTimeMillis() + "|" + (success ? "ok" : "error") + "|" + message).apply();
+        ClimateCommandService.notifyResult(context, success, message);
         return new Result(success, message);
     }
 
